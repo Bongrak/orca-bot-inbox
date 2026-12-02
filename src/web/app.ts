@@ -377,6 +377,7 @@ function Detail({
     try {
       const answer = await orca.plugin.request('item.answer', {
         number: item.number,
+        bot: item.bot,
         answers: decisions.map((decision, index) => ({ question: plainText(decision.question), reply: replyOf(index) }))
       })
       setSending(answer.sent ? 'sent' : 'idle')
@@ -918,6 +919,7 @@ export function App() {
     try {
       const answer = await orca.plugin.request('item.answer', {
         number: item.number,
+        bot: item.bot,
         answers: [{ question: item.quickReply!.question, reply: item.quickReply!.label }]
       })
       setQuick((all) => ({
@@ -941,7 +943,7 @@ export function App() {
     if (details[item.number]?.status === 'ready') return
     setDetails((all) => ({ ...all, [item.number]: { status: 'loading' } }))
     try {
-      const detail = await orca.plugin.request('item.show', { number: item.number })
+      const detail = await orca.plugin.request('item.show', { number: item.number, bot: item.bot })
       setDetails((all) => ({ ...all, [item.number]: { status: 'ready', detail } }))
     } catch (failure) {
       const reason = failure instanceof Error ? failure.message : String(failure)
@@ -952,7 +954,7 @@ export function App() {
   async function openChat(item: BotItem): Promise<void> {
     if (!item.chatId) return
     try {
-      const answer = await orca.plugin.request('chat.open', { chatId: item.chatId })
+      const answer = await orca.plugin.request('chat.open', { chatId: item.chatId, bot: item.bot })
       setOpenNote(answer.opened ? null : { number: item.number, text: answer.reason ?? t().panel.chatNotOpened })
     } catch (failure) {
       setOpenNote({ number: item.number, text: failure instanceof Error ? failure.message : String(failure) })
