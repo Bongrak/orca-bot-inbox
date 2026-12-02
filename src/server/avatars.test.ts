@@ -23,10 +23,10 @@ test('picks the tile drawing, never the cut-out or rim variants', () => {
   assert.equal(mascotFile(files, 'K2'), undefined)
 })
 
-test("a computer without the bots folder or the app drawings, or a paired server's bot, gets no avatar and no error", async () => {
+test('a machine without the bots folder or the app drawings, as Windows or a paired server, gets no avatar and no error', async () => {
   const { botAvatars } = await import('./avatars')
   const missing = join(tmpdir(), 'no-such-orca-bots-folder')
-  assert.deepEqual(await botAvatars(['Cofounder'], missing, [join(missing, 'assets')]), {})
+  assert.deepEqual(await botAvatars(['Cofounder'], missing, ['C:\\Users\\Alice\\nowhere\\assets']), {})
   const dir = await mkdtemp(join(tmpdir(), 'bots-'))
   await mkdir(join(dir, 'cofounder'))
   await writeFile(join(dir, 'cofounder', 'bot.json'), '{"name":"Cofounder","avatar":"mascot:N1"}')

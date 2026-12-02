@@ -331,10 +331,18 @@ export function notificationOf(items: readonly BotItem[]): { title: string; body
 /** What a read changed, without the time it was made: a panel hears of a change, not of every read. */
 const fingerprint = (board: Board) => JSON.stringify([board.items, board.failures, board.snoozedHere])
 
-/** Shows this plugin's panel: no host method does, so the CLI opens it by the key Orca gave the plugin. */
-async function openPanel(runner: Runner): Promise<void> {
-  const { plugins } = await cli<{ plugins?: { pluginKey?: unknown }[] }>(runner, ['plugin', 'list'])
-  const key = plugins?.map((plugin) => plugin.pluginKey).find((k) => typeof k === 'string' && k.endsWith('.bot-inbox'))
+/**
+ * Shows this plugin's panel: no host method does, so the CLI opens it by the key Orca gave the
+ * plugin. Always on this computer's Orca, where the panel is, never on a bot's paired server.
+ */
+export async function openPanel(runner: Runner): Promise<void> {
+  const { plugins } = await cli<{ plugins?: { pluginKey?: unknown; status?: unknown }[] }>(runner, ['plugin', 'list'])
+  const copies = (plugins ?? []).filter(
+    (plugin): plugin is { pluginKey: string; status?: unknown } =>
+      typeof plugin.pluginKey === 'string' && plugin.pluginKey.endsWith('.bot-inbox')
+  )
+  // two copies can be installed (the catalog's, disabled, and a local one): open the one that runs
+  const key = (copies.find((plugin) => plugin.status === 'running' || plugin.status === 'idle') ?? copies[0])?.pluginKey
   if (typeof key === 'string') await runner(['plugin', 'open', key, '--panel', 'bot-inbox', '--json'])
 }
 

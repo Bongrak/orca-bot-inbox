@@ -6,9 +6,26 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 
 const BOTS_DIR = join(homedir(), '.orca', 'bots')
-const APP_ASSETS = ['/Applications/Orca.app', join(homedir(), 'Applications', 'Orca.app')].map((app) =>
-  join(app, 'Contents/Resources/app.asar.unpacked/out/renderer/assets')
-)
+const APP_ASSETS = [
+  ...['/Applications/Orca.app', join(homedir(), 'Applications', 'Orca.app')].map((app) =>
+    join(app, 'Contents/Resources/app.asar.unpacked/out/renderer/assets')
+  ),
+  // Windows installs Orca per user, under %LOCALAPPDATA%\Programs\Orca
+  ...(process.env.LOCALAPPDATA
+    ? [
+        join(
+          process.env.LOCALAPPDATA,
+          'Programs',
+          'Orca',
+          'resources',
+          'app.asar.unpacked',
+          'out',
+          'renderer',
+          'assets'
+        )
+      ]
+    : [])
+]
 const MASCOT = /^mascot:([A-Z]\d)$/
 
 /** The mascot id each bot named in its folder wears, keyed by bot name. */
@@ -41,8 +58,8 @@ const cache = new Map<string, string>()
 
 /**
  * Each named bot's mascot as a data URL. A bot whose folder is not on this computer (one of a
- * paired server) or an app whose drawings are elsewhere gets none: the panel draws its initial,
- * never an error.
+ * paired server, or a machine with no `~/.orca/bots`, such as Windows) or an app whose drawings
+ * are elsewhere gets none: the panel draws its initial, never an error.
  */
 export async function botAvatars(
   names: readonly string[],

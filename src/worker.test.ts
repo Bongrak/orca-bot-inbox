@@ -375,3 +375,23 @@ test("a paired server's chat is found on that server and opened here, a Git work
   await openChat(runner, open, 'worker-chat', 'build-mac', async () => [])
   assert.deepEqual(opened, ['repo-1::/Users/alice/projects/demo-app'])
 })
+
+test("the panel opens on this computer's Orca, never on a bot's server", async () => {
+  const { openPanel } = await import('./worker')
+  const calls: string[][] = []
+  const runner = async (args: string[]) => {
+    calls.push(args)
+    return envelope({
+      plugins: [
+        { pluginKey: 'ablause.bot-inbox', status: 'disabled' },
+        { pluginKey: 'local.bot-inbox', status: 'running' }
+      ]
+    })
+  }
+  await openPanel(runner)
+  // the disabled catalog copy is passed over for the one that runs, and no --environment is added
+  assert.deepEqual(calls, [
+    ['plugin', 'list', '--json'],
+    ['plugin', 'open', 'local.bot-inbox', '--panel', 'bot-inbox', '--json']
+  ])
+})
