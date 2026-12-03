@@ -8,6 +8,7 @@ import { resolveLanguage, setLanguage, t } from './i18n.ts'
 import type { Board, BotItem, ItemDetail } from './protocol.ts'
 import { botAvatars } from './server/avatars.ts'
 import { run } from './server/exec.ts'
+import { orcaCommand } from './server/orca-cli.ts'
 
 /** Pages of 100, the CLI's maximum; a bot past this many open items is cut short. */
 const PAGE = 100
@@ -16,7 +17,9 @@ const PARALLEL = 3
 
 type Runner = (args: string[]) => Promise<string>
 
-const orcaCli: Runner = (args) => run('orca', args)
+// where the CLI is does not change while Orca runs: looked up once, on the first call
+let orcaPath: string | undefined
+const orcaCli: Runner = (args) => run((orcaPath ??= orcaCommand()), args)
 
 type Envelope<T> = { ok?: boolean; result?: T; error?: { message?: string } }
 
