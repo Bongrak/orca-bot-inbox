@@ -4,7 +4,7 @@ Every item your [Orca](https://orca.dev) bots wait on you for, in one panel of t
 
 ![Bot Inbox: four bot chats struck through down to One inbox, beside the panel showing a release question with its proposed replies](assets/cover.png)
 
-It reads the bots of the Orca on this computer through the `orca` CLI, keeps reading them while Orca runs, and counts what needs you in the status bar.
+It reads the bots of the Orca on this computer through the `orca` CLI, keeps reading them while Orca runs, and counts what needs you in the status bar. On a computer paired to another Orca server, that server's bots are read and answered too.
 
 ## What you get
 
@@ -36,16 +36,17 @@ Orca shows what the plugin may do and asks you to approve it. The panel appears 
 
 The plugin runs its own code on your machine, as you, which Orca marks as **Full access**: its worker is a Node process so it can run the `orca` CLI and read the bots' mascots from disk. Here is what that code does with it.
 
-- **Your bots.** No plugin API lists bot items, so the worker runs `orca bot list` and `orca bot item list` for each bot, and `orca bot item show` when you unfold an item. Closed and canceled items are left out.
+- **Your bots.** No plugin API lists bot items, so the worker runs `orca bot list` and `orca bot item list` for each bot, and `orca bot item show` when you unfold an item. Closed and canceled items are left out. A bot of a paired Orca server (`orca bot list` names its `server`) is read, shown and answered with `--environment <server>`; this computer's bots are read as before.
 - **Your answers.** The only thing it ever sends is the answer you press **Send answer** (or the recommended reply) for, through `orca orchestration send` to the bot that owns the item, as a message in the item's chat. The item is read again first, so an answer never lands on a question already settled or answered.
-- **Orca.** `workspace:write` is used only to show a bot's workspace when you press **Open chat**; `agent:read` to read the bots again when an agent's status settles; `notifications:show` for what newly needs you; `settings:own` for the language.
+- **Orca.** `workspace:write` is used only to show a bot's workspace when you press **Open chat**; `workspace:read` to find a paired server's Git worktree by the id this computer gives it, before opening it; `agent:read` to read the bots again when an agent's status settles; `notifications:show` for what newly needs you; `settings:own` for the language.
 - **Storage.** It keeps your snoozes, the answers it sent and which items you have seen in its own storage (`storage:own`), by item number.
 
 It never changes, closes or reassigns an item, makes no network call and keeps no analytics.
 
 ## Limits
 
-- Tested on macOS. The mascots are read from the Orca app's own assets; a bot whose mascot cannot be found gets its initials.
+- Tested on macOS and Windows. On Windows the worker runs the Orca CLI `resources\bin\orca.exe` (from `%LOCALAPPDATA%\Programs\Orca`, beside the running app, then `PATH`), never the app's own `Orca.exe`. The mascots are read from the Orca app's own assets, on Windows too; a bot whose mascot cannot be found, such as a paired server's bot, gets its initials.
+- When two copies of Bot Inbox are installed, the panel command opens the copy that runs.
 - The bots are read every 45 seconds and once an agent's status settles, so a change made elsewhere can take that long to show.
 - An answer is a message in the item's chat, not a click on the bot's own reply buttons: the bot reads it as it reads anything you write there.
 - A bot with more than 500 open items is cut at 500, and the panel says so.
