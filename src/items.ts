@@ -249,6 +249,7 @@ export function toBotItem(bot: string, raw: RawItem, now = Date.now()): BotItem 
     waitsOn,
     createdAt,
     chatId: typeof raw.chat?.id === 'string' ? raw.chat.id : null,
+    groupId: null,
     deadline: deadlineOf(now, createdAt, title, question, waitsOn),
     prs: linkedPrs(raw.links),
     snoozedUntil: typeof raw.snoozedUntil === 'number' && raw.snoozedUntil > now ? raw.snoozedUntil : null
@@ -268,10 +269,11 @@ export function compareItems(a: BotItem, b: BotItem): number {
   return a.createdAt - b.createdAt || a.number - b.number
 }
 
-export type Filters = { bot: string | null }
+/** The bots whose items to show: one bot, a group's members, or every bot with null. */
+export type Filters = { bots: readonly string[] | null }
 
 export function applyFilters(items: readonly BotItem[], filters: Filters): BotItem[] {
-  return items.filter((item) => filters.bot === null || item.bot === filters.bot)
+  return items.filter((item) => filters.bots === null || filters.bots.includes(item.bot))
 }
 
 export type Group = { status: ItemStatus; label: string; items: BotItem[] }

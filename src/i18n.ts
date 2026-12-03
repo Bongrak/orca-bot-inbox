@@ -136,12 +136,18 @@ const en = {
 
   panel: {
     title: 'Bot Inbox',
-    filterByBot: 'Filter by bot',
+    filterByBot: 'Filter by bot or group',
     all: 'All',
     botTitle: (bot: string, needsYou: number, open: number) =>
       `${bot}: ${needsYou ? `${needsYou} ${plural(needsYou, 'needs', 'need')} you, ` : ''}${open} open`,
     botLabel: (bot: string, needsYou: number) =>
       `${bot}${needsYou ? `, ${needsYou} ${plural(needsYou, 'needs', 'need')} you` : ''}`,
+    groupTitle: (group: string, members: readonly string[], needsYou: number, open: number) =>
+      `${group} · ${members.join(', ')}\n${needsYou ? `${needsYou} ${plural(needsYou, 'needs', 'need')} you, ` : ''}${open} open`,
+    groupLabel: (group: string, members: readonly string[], needsYou: number) =>
+      `${group}, group of ${members.join(', ')}${needsYou ? `, ${needsYou} ${plural(needsYou, 'needs', 'need')} you` : ''}`,
+    inGroup: (bot: string, group: string) => `${bot} in ${group}`,
+    openGroupChat: (group: string) => `Open the ${group} conversation`,
     linkedPrs: 'Linked pull requests',
     openPr: (ref: string, state: string | null) => `Open pull request ${ref} on GitHub${state ? `, ${state}` : ''}`,
     snoozedBringBack: (day: string) => `Snoozed until ${day} · Bring back`,
@@ -317,10 +323,16 @@ const fr: Strings = {
 
   panel: {
     title: 'Bot Inbox',
-    filterByBot: 'Filtrer par bot',
+    filterByBot: 'Filtrer par bot ou groupe',
     all: 'Tous',
     botTitle: (bot, needsYou, open) => `${bot} : ${needsYou ? `${needsYou} t'attendent, ` : ''}${open} ouvertes`,
     botLabel: (bot, needsYou) => `${bot}${needsYou ? `, ${needsYou} t'attendent` : ''}`,
+    groupTitle: (group, members, needsYou, open) =>
+      `${group} · ${members.join(', ')}\n${needsYou ? `${needsYou} t'attendent, ` : ''}${open} ouvertes`,
+    groupLabel: (group, members, needsYou) =>
+      `${group}, groupe de ${members.join(', ')}${needsYou ? `, ${needsYou} t'attendent` : ''}`,
+    inGroup: (bot, group) => `${bot} dans ${group}`,
+    openGroupChat: (group) => `Ouvrir la conversation de ${group}`,
     linkedPrs: 'Pull requests liées',
     openPr: (ref, state) => `Ouvrir sur GitHub la PR ${ref}${state ? `, ${state}` : ''}`,
     snoozedBringBack: (day) => `Reportée au ${day} · Remettre`,

@@ -28,6 +28,7 @@ export function item(fields: Partial<BotItem> & Pick<BotItem, 'number'>): BotIte
     createdAt: NOW - DAY,
     deadline: null,
     chatId: null,
+    groupId: null,
     prs: [],
     snoozedUntil: null,
     questionId: null,

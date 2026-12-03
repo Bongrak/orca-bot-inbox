@@ -121,6 +121,7 @@ test('a CLI row keeps what the item shows and drops closed items', () => {
     waitsOn: null,
     createdAt: NOW - 3 * DAY,
     chatId: 'chat-9',
+    groupId: null,
     deadline: null,
     prs: [],
     snoozedUntil: null,
@@ -145,15 +146,19 @@ test('a CLI row keeps what the item shows and drops closed items', () => {
   assert.equal(toBotItem('Bot Father', { ...raw, question: { gist: 'Une seule ligne' } })?.question, 'Une seule ligne')
 })
 
-test('filters by bot, and counts what needs you', () => {
+test("filters by one bot or a group's members, and counts what needs you", () => {
   const items = [
     item({ number: 1, bot: 'Cofounder', createdAt: NOW - 7 * DAY }),
     item({ number: 2, bot: 'Release Manager', createdAt: NOW - 2 * DAY }),
     item({ number: 3, bot: 'Release Manager', status: 'waiting', createdAt: NOW - 30 * DAY })
   ]
   assert.deepEqual(
-    applyFilters(items, { bot: 'Release Manager' }).map((row) => row.number),
+    applyFilters(items, { bots: ['Release Manager'] }).map((row) => row.number),
     [2, 3]
+  )
+  assert.deepEqual(
+    applyFilters(items, { bots: ['Cofounder', 'Security Officer'] }).map((row) => row.number),
+    [1]
   )
   assert.deepEqual(needsYou(items), { count: 2, oldestAt: NOW - 7 * DAY })
   assert.deepEqual(needsYou([]), { count: 0, oldestAt: null })

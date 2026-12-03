@@ -16,7 +16,11 @@ test('reads every bot, follows cursors, and names a bot that failed', async () =
       return envelope({ items: [{ number: 1, status: 'needs_you', title: 'Un', createdAt: 1 }], nextCursor: 'c1' })
     return envelope({ items: [{ number: 2, status: 'done', title: 'Deux', createdAt: 2 }], nextCursor: null })
   }
-  const board = await loadBoard(runner, async (names) => ({ [names[0]]: 'data:image/svg+xml;base64,AA' }))
+  const board = await loadBoard(
+    runner,
+    async (names) => ({ [names[0]]: 'data:image/svg+xml;base64,AA' }),
+    async () => []
+  )
   assert.deepEqual(
     board.items.map((row) => [row.bot, row.number]),
     [['Cofounder', 1]]
@@ -30,6 +34,62 @@ test('reads every bot, follows cursors, and names a bot that failed', async () =
   assert.ok(
     calls.every((args) => ['list', 'item'].includes(args[1]) && !['set', 'done', 'cancel', 'comment'].includes(args[2]))
   )
+})
+
+test("ties an item raised in a group's room to that group, and names the group's members", async () => {
+  const runner = async (args: string[]) =>
+    args[1] === 'list'
+      ? envelope({
+          bots: [
+            { id: 'b1', name: 'Cofounder' },
+            { id: 'b2', name: 'Release Manager' }
+          ]
+        })
+      : envelope({
+          items: [
+            { number: 1, status: 'needs_you', title: 'Un', createdAt: 1, chat: { id: 'bot-group-member-1' } },
+            { number: 2, status: 'needs_you', title: 'Deux', createdAt: 2, chat: { id: 'home' } }
+          ]
+        })
+  const room = {
+    id: 'g1',
+    name: 'Dev Group',
+    memberIds: ['b2', 'gone', 'b1'],
+    workspaceId: 'w1',
+    sessionIds: ['bot-group-member-1']
+  }
+  const empty = { ...room, id: 'g2', memberIds: ['gone'], sessionIds: [] }
+  const board = await loadBoard(
+    runner,
+    async () => ({}),
+    async () => [room, empty]
+  )
+  assert.deepEqual(board.groups, [{ id: 'g1', name: 'Dev Group', members: ['Release Manager', 'Cofounder'] }])
+  assert.deepEqual(
+    board.items.filter((row) => row.bot === 'Cofounder').map((row) => [row.number, row.groupId]),
+    [
+      [1, 'g1'],
+      [2, null]
+    ]
+  )
+})
+
+test("a chat of a group's room opens the group's home, where Orca shows the room", async () => {
+  const opened: string[] = []
+  const room = { id: 'g1', name: 'Dev Group', memberIds: [], workspaceId: 'w1', sessionIds: ['bot-group-member-1'] }
+  const runner = async () => envelope({ agents: [] })
+  assert.deepEqual(await openChat(runner, async (id) => void opened.push(id), 'bot-group-member-1', [room]), {
+    opened: true
+  })
+  assert.deepEqual(opened, ['w1'])
+  // its home deleted, the chat opens where Orca still lists it
+  const listed = async () => envelope({ agents: [{ orcaSessionId: 'bot-group-member-1', worktreeId: 'w2' }] })
+  const refuseHome = async (id: string) => {
+    if (id === 'w1') throw new Error('workspace not found')
+    opened.push(id)
+  }
+  assert.deepEqual(await openChat(listed, refuseHome, 'bot-group-member-1', [room]), { opened: true })
+  assert.deepEqual(opened, ['w1', 'w2'])
 })
 
 test("opens the workspace that holds the item's chat, and says so when it is gone", async () => {
@@ -50,6 +110,7 @@ test("a snooze kept here holds until its date and wins over Orca's earlier one; 
   const board = {
     loadedAt: NOW,
     failures: [],
+    groups: [],
     avatars: {},
     snoozedHere: [],
     items: [item({ number: 1 }), item({ number: 2, snoozedUntil: NOW + DAY }), item({ number: 3 })]
@@ -184,6 +245,7 @@ test('an answered card waits on its bot until the bot asks something else or mov
   const board = {
     loadedAt: NOW,
     failures: [],
+    groups: [],
     avatars: {},
     snoozedHere: [],
     items: [

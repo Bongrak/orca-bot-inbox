@@ -5,9 +5,10 @@ import type { OrcaWorkerApi } from 'orca/worker'
 import { isSnoozed, toBotItem } from './items.ts'
 import { toItemDetail } from './detail.ts'
 import { resolveLanguage, setLanguage, t } from './i18n.ts'
-import type { Board, BotItem, ItemDetail } from './protocol.ts'
+import type { Board, BotGroup, BotItem, ItemDetail } from './protocol.ts'
 import { botAvatars } from './server/avatars.ts'
 import { run } from './server/exec.ts'
+import { storedGroups, type StoredGroup } from './server/groups.ts'
 import { orcaCommand } from './server/orca-cli.ts'
 
 /** Pages of 100, the CLI's maximum; a bot past this many open items is cut short. */
@@ -29,9 +30,41 @@ async function cli<T>(runner: Runner, args: string[]): Promise<T> {
   return parsed.result
 }
 
-async function botNames(runner: Runner): Promise<string[]> {
-  const { bots } = await cli<{ bots?: { name?: unknown }[] }>(runner, ['bot', 'list'])
-  return (bots ?? []).flatMap((bot) => (typeof bot.name === 'string' ? [bot.name] : []))
+/** Each bot's name, keyed by its id: groups name their members by id, the CLI by name. */
+async function botsById(runner: Runner): Promise<Map<string, string>> {
+  const { bots } = await cli<{ bots?: { id?: unknown; name?: unknown }[] }>(runner, ['bot', 'list'])
+  return new Map(
+    (bots ?? []).flatMap((bot) =>
+      typeof bot.name === 'string' ? [[typeof bot.id === 'string' ? bot.id : bot.name, bot.name] as const] : []
+    )
+  )
+}
+
+/** The groups as the panel shows them: members by name, a group with no bot left out. */
+export function boardGroups(groups: readonly StoredGroup[], names: ReadonlyMap<string, string>): BotGroup[] {
+  return groups.flatMap((group) => {
+    const members = group.memberIds.flatMap((id) => names.get(id) ?? [])
+    return members.length ? [{ id: group.id, name: group.name, members }] : []
+  })
+}
+
+/** Each item raised in a group's room, tied to that group by the chat session it lives in. */
+export function withGroups(
+  items: readonly BotItem[],
+  groups: readonly StoredGroup[],
+  shown: readonly BotGroup[]
+): BotItem[] {
+  // a group the panel cannot name ties no row to it: the row and its Open chat then agree
+  const named = new Set(shown.map((group) => group.id))
+  const roomOf = new Map(
+    groups
+      .filter((group) => named.has(group.id))
+      .flatMap((group) => group.sessionIds.map((session) => [session, group.id] as const))
+  )
+  return items.map((item) => {
+    const groupId = item.chatId === null ? undefined : roomOf.get(item.chatId)
+    return groupId ? { ...item, groupId } : item
+  })
 }
 
 async function openItems(runner: Runner, bot: string): Promise<{ items: BotItem[]; cut: boolean }> {
@@ -53,9 +86,11 @@ async function openItems(runner: Runner, bot: string): Promise<{ items: BotItem[
 
 export async function loadBoard(
   runner: Runner = orcaCli,
-  avatars: (names: string[]) => Promise<Board['avatars']> = botAvatars
+  avatars: (names: string[]) => Promise<Board['avatars']> = botAvatars,
+  groups: () => Promise<StoredGroup[]> = storedGroups
 ): Promise<Board> {
-  const names = await botNames(runner)
+  const byId = await botsById(runner)
+  const names = [...byId.values()]
   const items: BotItem[] = []
   const failures: Board['failures'] = []
   for (let at = 0; at < names.length; at += PARALLEL) {
@@ -72,7 +107,16 @@ export async function loadBoard(
       )
     )
   }
-  return { items, failures, loadedAt: Date.now(), avatars: await avatars(names).catch(() => ({})), snoozedHere: [] }
+  const stored = await groups().catch(() => [])
+  const shown = boardGroups(stored, byId)
+  return {
+    items: withGroups(items, stored, shown),
+    failures,
+    loadedAt: Date.now(),
+    groups: shown,
+    avatars: await avatars(names).catch(() => ({})),
+    snoozedHere: []
+  }
 }
 
 export async function showItem(runner: Runner, number: number): Promise<ItemDetail> {
@@ -135,12 +179,26 @@ export async function answerItem(
 
 type OpenWorkspace = (workspaceId: string) => Promise<unknown>
 
-/** The chat's workspace, as `orca agent list` names it, shown in Orca: the person answers there. */
+/**
+ * The chat's workspace shown in Orca, where the person answers: a group's home for a chat of its
+ * room, where Orca opens the room, else the workspace `orca agent list` names for the chat.
+ */
 export async function openChat(
   runner: Runner,
   open: OpenWorkspace,
-  chatId: string
+  chatId: string,
+  groups: readonly StoredGroup[] = []
 ): Promise<{ opened: boolean; reason?: string }> {
+  const home = groups.find((group) => group.sessionIds.includes(chatId))?.workspaceId
+  // a group whose home is gone falls back to the chat's own workspace, if Orca still lists it
+  if (
+    home &&
+    (await open(home).then(
+      () => true,
+      () => false
+    ))
+  )
+    return { opened: true }
   const { agents } = await cli<{ agents?: { orcaSessionId?: unknown; worktreeId?: unknown }[] }>(runner, [
     'agent',
     'list'
@@ -249,7 +307,7 @@ export function notificationOf(items: readonly BotItem[]): { title: string; body
 }
 
 /** What a read changed, without the time it was made: a panel hears of a change, not of every read. */
-const fingerprint = (board: Board) => JSON.stringify([board.items, board.failures, board.snoozedHere])
+const fingerprint = (board: Board) => JSON.stringify([board.items, board.failures, board.snoozedHere, board.groups])
 
 /** Shows this plugin's panel: no host method does, so the CLI opens it by the key Orca gave the plugin. */
 async function openPanel(runner: Runner): Promise<void> {
@@ -274,6 +332,8 @@ export default function activate(orca: OrcaWorkerApi): void {
   let known: Map<number, string> | null = null
   // two panels, the timer, or a timed-out request retried, share the read already running
   let inFlight: Promise<Board> | null = null
+  // as the last read found them: where a group's room opens is never sent to the panel
+  let groups: StoredGroup[] = []
 
   async function answered(): Promise<Answered> {
     const stored = await orca.storage.get(ANSWERS_KEY).catch(() => null)
@@ -308,7 +368,13 @@ export default function activate(orca: OrcaWorkerApi): void {
   }
 
   function read(): Promise<Board> {
-    inFlight ??= loadBoard()
+    // a read of the groups that fails keeps the last ones, so a moment's lock does not clear the filter
+    inFlight ??= loadBoard(orcaCli, botAvatars, () =>
+      storedGroups().then(
+        (found) => (groups = found),
+        () => groups
+      )
+    )
       .then(publish)
       .finally(() => {
         inFlight = null
@@ -371,7 +437,7 @@ export default function activate(orca: OrcaWorkerApi): void {
   })
   orca.panels.handle('item.show', ({ number }) => showItem(orcaCli, number))
   orca.panels.handle('chat.open', ({ chatId }) =>
-    openChat(orcaCli, (workspaceId) => orca.host.call('workspace.open', { workspaceId }), chatId)
+    openChat(orcaCli, (workspaceId) => orca.host.call('workspace.open', { workspaceId }), chatId, groups)
   )
   orca.panels.handle('item.focus', (request) => {
     orca.panels.post('item.focus', { number: request.number, open: request.open ?? [], unfold: request.unfold })
