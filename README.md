@@ -19,7 +19,7 @@ It reads the bots of the Orca on this computer through the `orca` CLI, keeps rea
 - **Linked pull requests.** The pull requests a bot linked to an item show with the state Orca last checked (checks failing, running or passed, draft, merged), each opening on GitHub.
 - **English or French.** The **Language** setting (Settings, Plugins, Bot Inbox) follows the system language by default. Deadlines are read in both languages, whatever the panel speaks.
 
-![An unfolded item: the bot's question, three proposed replies with the recommended one marked, Send answer, Open chat and Snooze](assets/screenshot-answer.png)
+![An unfolded item: the bot's question over a card of three proposed replies, the suggested one starred, Other... for your own words, and the chat and snooze icons beside the item's age](assets/screenshot-answer.png)
 
 ## Install
 

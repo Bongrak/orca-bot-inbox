@@ -19,7 +19,7 @@
     {
       "path": "assets/screenshot-answer.png",
       "caption": "Answer a bot from the panel, or snooze the item",
-      "alt": "An unfolded item: the bot's question, three proposed replies with the recommended one marked, a field for your own answer, Send answer, Open chat and Snooze"
+      "alt": "An unfolded item: the bot's question over a card of three replies, the suggested one starred, Other... for your own words, chat and snooze icons"
     }
   ],
   "engines": {
